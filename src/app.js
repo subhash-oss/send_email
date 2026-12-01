@@ -9,6 +9,7 @@ import emailRoutes from './routes/email.routes.js';
 import settingsRoutes from './routes/settings.routes.js';
 import recipientsRoutes from './routes/recipients.routes.js';
 import configRoutes from './routes/config.routes.js';
+import chatRoutes from './routes/chat.routes.js';
 
 const publicDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 
@@ -27,6 +28,7 @@ export function createApp() {
   app.use('/api', settingsRoutes);
   app.use('/api', recipientsRoutes);
   app.use('/api', configRoutes);
+  app.use('/api', chatRoutes);
 
   app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 

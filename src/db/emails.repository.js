@@ -10,9 +10,18 @@ export async function addEmail({ recipients, cc, subject, body, status, messageI
   return rows[0].id;
 }
 
-export async function listEmails({ q, status, limit = 100, offset = 0 } = {}) {
+// `from` / `to` are optional date bounds (inclusive start, exclusive end), e.g. "2026-12-01".
+export async function listEmails({ q, status, from, to, limit = 100, offset = 0 } = {}) {
   const where = [];
   const params = [];
+  if (from) {
+    params.push(from);
+    where.push(`created_at >= $${params.length}::timestamptz`);
+  }
+  if (to) {
+    params.push(to);
+    where.push(`created_at < $${params.length}::timestamptz`);
+  }
   if (q) {
     params.push(`%${q.replace(/[\\%_]/g, '\\$&')}%`); // escape LIKE wildcards
     const p = `$${params.length}`;
@@ -47,4 +56,39 @@ export async function getStats() {
     FROM emails
   `);
   return rows[0];
+}
+
+export async function getEmailById(id) {
+  const { rows } = await pool.query(
+    `SELECT id, created_at, recipients, cc, subject, body, status, message_id, accepted, rejected, error
+     FROM emails WHERE id = $1`,
+    [id],
+  );
+  return rows[0] ?? null;
+}
+
+// Sent/failed counts per day for the last `days` days (days with no emails are included as zeros).
+export async function getDailyCounts(days) {
+  const { rows } = await pool.query(
+    `SELECT to_char(d.day, 'YYYY-MM-DD') AS day,
+            count(e.id) FILTER (WHERE e.status = 'sent')::int   AS sent,
+            count(e.id) FILTER (WHERE e.status = 'failed')::int AS failed
+     FROM generate_series(date_trunc('day', now()) - ($1::int - 1) * interval '1 day', date_trunc('day', now()), interval '1 day') AS d(day)
+     LEFT JOIN emails e ON e.created_at >= d.day AND e.created_at < d.day + interval '1 day'
+     GROUP BY d.day ORDER BY d.day`,
+    [days],
+  );
+  return rows;
+}
+
+// Who receives the most email (To and CC), with how many of those sends failed.
+export async function getTopRecipients(limit) {
+  const { rows } = await pool.query(
+    `SELECT lower(addr) AS email, count(*)::int AS emails,
+            count(*) FILTER (WHERE status = 'failed')::int AS failed
+     FROM emails, unnest(recipients || coalesce(cc, '{}')) AS addr
+     GROUP BY lower(addr) ORDER BY emails DESC, email LIMIT $1`,
+    [limit],
+  );
+  return rows;
 }

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Email Dashboard</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <main class="wide">
+    <header class="page-header">
+      <h1>Email Dashboard</h1>
+      <nav class="nav-links"><a href="/settings.html">Settings</a><a href="/">Send email</a></nav>
+    </header>
+
+    <section class="stats">
+      <div class="card stat"><div class="label">Total</div><div class="value" id="s-total">–</div></div>
+      <div class="card stat"><div class="label">Sent</div><div class="value" id="s-sent">–</div></div>
+      <div class="card stat"><div class="label">Failed</div><div class="value" id="s-failed">–</div></div>
+      <div class="card stat"><div class="label">Today</div><div class="value" id="s-today">–</div></div>
+    </section>
+
+    <section class="card history">
+      <div class="controls">
+        <input id="q" type="search" placeholder="Search recipients, subject or message…" aria-label="Search" />
+        <select id="status" aria-label="Status filter">
+          <option value="">All statuses</option>
+          <option value="sent">Sent</option>
+          <option value="failed">Failed</option>
+        </select>
+        <button id="refresh" class="btn" type="button">Refresh</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Time</th><th>To</th><th>Subject</th><th>Status</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <div class="empty" id="empty" hidden>No emails found.</div>
+      <div class="table-footer">
+        <span id="range"></span>
+        <span>
+          <button id="prev" class="btn" type="button">← Previous</button>
+          <button id="next" class="btn" type="button">Next →</button>
+        </span>
+      </div>
+    </section>
+  </main>
+  <script src="/js/dashboard.js"></script>
+</body>
+</html>

@@ -84,8 +84,6 @@ tr.detail td { background: var(--row-hover); }
 #status.err, .err { color: var(--err-text); }
 
 /* ---------- Send form: CC note ---------- */
-.cc-note { margin: 6px 0 0; font-size: .82rem; color: var(--muted); }
-.cc-note a { font-size: inherit; }
 
 /* ---------- Settings (settings.html) ---------- */
 .settings-card { padding: 24px; }
@@ -183,9 +181,4 @@ code { font-size: .85em; padding: 1px 5px; border-radius: 4px; background: var(-
 }
 
 /* Send form: recipient picker */
-.rcpt-picker { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; max-height: 220px; overflow-y: auto; }
-.rcpt-picker .pick-all { font-size: .82rem; padding-bottom: 6px; margin-bottom: 4px; border-bottom: 1px solid var(--border); }
-.rcpt-picker label { display: flex; align-items: center; gap: 8px; margin: 0; padding: 5px 0; font-weight: 400; font-size: .9rem; cursor: pointer; }
-.rcpt-picker label input { width: auto; margin: 0; }
-.rcpt-picker .pick-email { color: var(--muted); font-size: .82rem; word-break: break-all; }
 .send-form .field-hint { margin: 6px 0 0; font-size: .8rem; color: var(--muted); }

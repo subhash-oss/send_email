@@ -1,7 +1,7 @@
 // Queries for the recipients table.
 import { pool } from './pool.js';
 
-const PUBLIC_COLUMNS = 'id, email, name, status, verification_sent_at, verified_at, created_at, updated_at';
+const PUBLIC_COLUMNS = 'id, email, name, status, active, verification_sent_at, verified_at, created_at, updated_at';
 
 export async function listRecipients() {
   const { rows } = await pool.query(`SELECT ${PUBLIC_COLUMNS} FROM recipients ORDER BY lower(name), lower(email)`);
@@ -74,11 +74,18 @@ export async function verifyByToken(tokenHash) {
   return rows[0] ?? null;
 }
 
-export async function getVerifiedByIds(ids) {
-  if (!ids.length) return [];
+export async function setRecipientActive(id, active) {
   const { rows } = await pool.query(
-    `SELECT id, email, name FROM recipients WHERE id = ANY($1::bigint[]) AND status = 'verified'`,
-    [ids],
+    `UPDATE recipients SET active = $2, updated_at = now() WHERE id = $1 RETURNING ${PUBLIC_COLUMNS}`,
+    [id, active],
+  );
+  return rows[0] ?? null;
+}
+
+// Everyone who receives emails from the send page: verified and switched on.
+export async function getActiveVerified() {
+  const { rows } = await pool.query(
+    `SELECT id, email, name FROM recipients WHERE status = 'verified' AND active ORDER BY lower(name), lower(email)`,
   );
   return rows;
 }

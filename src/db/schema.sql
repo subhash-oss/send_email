@@ -32,6 +32,8 @@ CREATE TABLE IF NOT EXISTS recipients (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS recipients_email_key ON recipients (lower(email));
 CREATE INDEX IF NOT EXISTS recipients_token_hash_idx ON recipients (token_hash);
+-- Active recipients (once verified) receive every email sent from the send page. Toggled in Settings.
+ALTER TABLE recipients ADD COLUMN IF NOT EXISTS active BOOLEAN NOT NULL DEFAULT TRUE;
 
 -- App settings managed from the dashboard's Settings page, one row per setting.
 CREATE TABLE IF NOT EXISTS settings (

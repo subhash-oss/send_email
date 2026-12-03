@@ -3,8 +3,8 @@ import { Router } from 'express';
 import { sendMail } from '../services/mailer.js';
 import { addEmail, listEmails, getStats } from '../db/emails.repository.js';
 import { getSettings } from '../db/settings.repository.js';
-import { getVerifiedByIds } from '../db/recipients.repository.js';
-import { isValidEmail, parseAddressList } from '../utils/email.js';
+import { getActiveVerified } from '../db/recipients.repository.js';
+import { parseAddressList } from '../utils/email.js';
 
 const router = Router();
 
@@ -18,25 +18,16 @@ async function record(entry) {
 }
 
 router.post('/send', async (req, res) => {
-  const { to, subject, text, html, recipientIds } = req.body ?? {};
+  const { subject, text, html } = req.body ?? {};
 
-  // Typed addresses (optional) plus saved recipients picked on the form. Only verified ones are used.
-  const typed = parseAddressList(to);
-  if (!typed.every(isValidEmail)) {
-    return res.status(400).json({ error: 'One of the typed addresses is not valid.' });
-  }
-  const ids = (Array.isArray(recipientIds) ? recipientIds : []).map(Number).filter((n) => Number.isSafeInteger(n) && n > 0);
-  const saved = await getVerifiedByIds(ids);
-  if (saved.length !== ids.length) {
-    return res.status(400).json({ error: 'Some selected recipients are not verified or were removed. Reload the page.' });
-  }
-  const recipients = parseAddressList([...saved.map((r) => r.email), ...typed]);
-
-  if (recipients.length === 0) {
-    return res.status(400).json({ error: 'Select at least one recipient or type an address.' });
-  }
   if (!subject || (!text && !html)) {
     return res.status(400).json({ error: 'Subject and a message body are required.' });
+  }
+
+  // Recipients are managed in Settings: every verified recipient marked Active gets the email.
+  const recipients = parseAddressList((await getActiveVerified()).map((r) => r.email));
+  if (recipients.length === 0) {
+    return res.status(400).json({ error: 'No active verified recipients. Turn some on in Settings.' });
   }
 
   // CC list comes from the Settings page. Skip anyone already in To so they don't get the email twice.

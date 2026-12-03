@@ -107,7 +107,7 @@ export const tools = [
   {
     name: 'list_saved_recipients',
     description:
-      'The saved recipient list from Settings: name, email, status (pending or verified), when verification was sent and when they verified.',
+      'The saved recipient list from Settings: name, email, status (pending or verified), active (whether they receive emails from the send page once verified), when verification was sent and when they verified. Emails go to recipients that are verified AND active, plus the CC list.',
     parameters: { type: 'object', properties: {}, additionalProperties: false },
     run: async () => {
       const rows = await listRecipients();
@@ -116,6 +116,7 @@ export const tools = [
           name: r.name,
           email: r.email,
           status: r.status,
+          active: r.active,
           verification_sent_at: r.verification_sent_at,
           verified_at: r.verified_at,
           added_at: r.created_at,

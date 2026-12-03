@@ -16,7 +16,7 @@
     <!-- Recipients -->
     <section class="card settings-card">
       <h2>Recipient emails</h2>
-      <p class="sub">Each new recipient gets a verification email. They can be picked on the send form once they click the link to confirm. Changing an address sends a new verification email.</p>
+      <p class="sub">Each new recipient gets a verification email. Emails from the send page go to every verified recipient marked <strong>Active</strong>, plus the CC list below. Changing an address sends a new verification email.</p>
 
       <form id="rcpt-form" class="add-row wrap">
         <input id="rcpt-name" type="text" placeholder="Name (optional)" maxlength="100" aria-label="Recipient name" />
@@ -27,7 +27,7 @@
 
       <div class="table-wrap">
         <table class="rcpt-table">
-          <thead><tr><th>Name</th><th>Email</th><th>Status</th><th class="actions-col">Actions</th></tr></thead>
+          <thead><tr><th>Name</th><th>Email</th><th>Status</th><th>Active</th><th class="actions-col">Actions</th></tr></thead>
           <tbody id="rcpt-rows"></tbody>
         </table>
       </div>
@@ -37,7 +37,7 @@
     <!-- CC -->
     <section class="card settings-card">
       <h2>CC addresses</h2>
-      <p class="sub">These addresses are CC'd on every email sent from the form. Anyone already in the To field is skipped, so nobody gets the email twice.</p>
+      <p class="sub">These addresses are CC'd on every email sent from the send page. Anyone who is already an active recipient is skipped, so nobody gets the email twice.</p>
 
       <form id="add-form" class="add-row">
         <input id="cc-input" type="text" placeholder="name@example.com (paste several, separated by commas)" aria-label="CC address" />

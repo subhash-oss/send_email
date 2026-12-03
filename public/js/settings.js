@@ -70,7 +70,7 @@ function viewRow(r) {
   });
   const del = el('button', { className: 'btn small danger', type: 'button', textContent: 'Delete' });
   del.addEventListener('click', async () => {
-    if (!confirm(`Delete ${r.email}? They will no longer appear on the send form.`)) return;
+    if (!confirm(`Delete ${r.email}? They will no longer receive emails.`)) return;
     try {
       await api('DELETE', `/api/recipients/${r.id}`);
       rcptStatus(`Deleted ${r.email}.`, 'ok');
@@ -92,8 +92,30 @@ function viewRow(r) {
     el('td', { textContent: r.name || '—' }),
     el('td', { className: 'email-cell', textContent: r.email }),
     statusCell,
+    activeCell(r),
     el('td', { className: 'actions-col' }, actions),
   );
+}
+
+// Checkbox that switches whether the recipient receives emails from the send page.
+function activeCell(r) {
+  const cb = el('input', { type: 'checkbox', checked: r.active });
+  cb.setAttribute('aria-label', `Send emails to ${r.email}`);
+  cb.addEventListener('change', async () => {
+    cb.disabled = true;
+    try {
+      await api('PATCH', `/api/recipients/${r.id}/active`, { active: cb.checked });
+      rcptStatus(`${r.email} ${cb.checked ? 'will' : 'will no longer'} receive emails.`, 'ok');
+      await loadRecipients();
+    } catch (err) {
+      rcptStatus(err.message, 'err');
+      cb.checked = !cb.checked;
+      cb.disabled = false;
+    }
+  });
+  const cell = el('td', {}, cb);
+  if (r.active && r.status === 'pending') cell.append(el('div', { className: 'hint', textContent: 'after verifying' }));
+  return cell;
 }
 
 function editRow(r) {
@@ -137,6 +159,7 @@ function editRow(r) {
     el('td', {}, name),
     el('td', {}, email),
     el('td', {}, statusBadge(r)),
+    el('td', {}, el('input', { type: 'checkbox', checked: r.active, disabled: true })),
     el('td', { className: 'actions-col' }, el('div', { className: 'row-actions' }, save, cancel)),
   );
 }

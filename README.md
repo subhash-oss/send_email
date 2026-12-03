@@ -65,7 +65,8 @@ Pages (port from `PORT` in `.env`): `/` (send form), `/dashboard.html`, `/settin
 
 1. On **Settings → Recipient emails**, add a name and email. The app emails that address a confirmation link, valid for 48 hours.
 2. The link opens a public page (no login) with a **Confirm my email** button. Opening the link alone doesn't verify, because email security scanners open links automatically.
-3. Once confirmed, the recipient shows as **Verified** and appears as a checkbox on the send form. Pending recipients can't be selected.
+3. Once confirmed, the recipient shows as **Verified**. Every email from the send form goes to all recipients that are **Verified** and **Active**, plus the CC list. Pending recipients never receive emails.
+   Use the **Active** checkbox to switch a recipient off or on. New recipients start as Active.
 4. **Edit:** changing only the name keeps the status. Changing the email resets it to Pending and sends a new link.
 5. **Resend:** for pending recipients, at most once a minute. **Delete** removes the recipient.
 
@@ -110,12 +111,13 @@ Everything except `/verify` requires the login.
 
 | Method & path | Body / query | Notes |
 |---|---|---|
-| `POST /api/send` | `{ recipientIds: [1,2], to: "x@y.com", subject, text }` | `recipientIds` must be verified recipients. `to` is optional extra addresses. At least one of the two is required. |
+| `POST /api/send` | `{ subject, text }` | Sent to every verified, active recipient plus the CC list. Returns 400 if none is active. |
 | `GET /api/emails` | `?q=&status=sent\|failed&limit=100&offset=0` | Returns `{ total, rows }`, newest first |
 | `GET /api/stats` | | `{ total, sent, failed, today }` |
 | `GET /api/recipients` | | All recipients with status |
 | `POST /api/recipients` | `{ name, email }` | Creates a pending recipient and sends verification. Returns 409 if the email exists. |
 | `PUT /api/recipients/:id` | `{ name, email }` | A new email address resets to pending and re-sends verification |
+| `PATCH /api/recipients/:id/active` | `{ active: true|false }` | Turns sending to this recipient on or off |
 | `DELETE /api/recipients/:id` | | Returns 204 |
 | `POST /api/recipients/:id/resend` | | Returns 429 if called within 60 seconds |
 | `GET/PUT /api/settings` | `{ cc: [...] }` | CC list: at most 50 addresses, duplicates removed |

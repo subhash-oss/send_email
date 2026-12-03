@@ -6,6 +6,7 @@ import {
   createRecipient,
   updateRecipient,
   deleteRecipient,
+  setRecipientActive,
 } from '../db/recipients.repository.js';
 import { sendVerificationEmail } from '../services/verification.js';
 import { isValidEmail } from '../utils/email.js';
@@ -92,6 +93,17 @@ router.put('/recipients/:id', async (req, res) => {
     recipient = await getRecipient(id);
   }
   res.json({ recipient, verificationError });
+});
+
+// Switches whether this recipient receives emails from the send page.
+router.patch('/recipients/:id/active', async (req, res) => {
+  const id = parseId(req, res);
+  if (id === null) return;
+  const active = req.body?.active;
+  if (typeof active !== 'boolean') return res.status(400).json({ error: '"active" must be true or false.' });
+  const recipient = await setRecipientActive(id, active);
+  if (!recipient) return res.status(404).json({ error: 'Recipient not found.' });
+  res.json({ recipient });
 });
 
 router.delete('/recipients/:id', async (req, res) => {

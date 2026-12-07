@@ -25,22 +25,6 @@ main.wide { max-width: 1100px; }
   color: inherit; font: inherit; cursor: pointer; }
 .btn:disabled { opacity: .5; cursor: default; }
 
-/* ---------- Send form (index.html) ---------- */
-.send-card { padding: 24px; }
-.send-card .top-nav { text-align: right; font-size: .85rem; margin-bottom: 8px; }
-.send-card h1 { font-size: 1.4rem; margin-bottom: 4px; }
-.send-card .sub { margin: 0 0 20px; color: var(--muted); font-size: .9rem; }
-.send-form label { display: block; font-size: .85rem; font-weight: 600; margin: 14px 0 6px; }
-.send-form input, .send-form textarea { width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 8px;
-  background: transparent; color: inherit; font: inherit; }
-.send-form textarea { min-height: 160px; resize: vertical; }
-.send-form .submit { margin-top: 18px; width: 100%; padding: 12px; border: 0; border-radius: 8px; background: var(--accent);
-  color: #fff; font-weight: 600; font-size: 1rem; cursor: pointer; }
-.send-form .submit:disabled { opacity: .6; cursor: default; }
-#status { margin-top: 14px; font-size: .9rem; min-height: 1.2em; }
-#status.ok { color: var(--ok-text); }
-#status.err { color: var(--err-text); }
-
 /* ---------- Dashboard (dashboard.html) ---------- */
 .page-header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 20px; }
@@ -80,12 +64,10 @@ tr.detail td { background: var(--row-hover); }
 .nav-links { display: flex; gap: 16px; font-size: .9rem; }
 .top-nav.nav-links { justify-content: flex-end; }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
-#status.ok, .ok { color: var(--ok-text); }
-#status.err, .err { color: var(--err-text); }
+.ok { color: var(--ok-text); }
+.err { color: var(--err-text); }
 
-/* ---------- Send form: CC note ---------- */
-
-/* ---------- Settings (settings.html) ---------- */
+/* ---------- Form page sections (form.html) ---------- */
 .settings-card { padding: 24px; }
 .settings-card h2 { margin: 0 0 4px; font-size: 1.1rem; }
 .settings-card .sub { margin: 0 0 16px; color: var(--muted); font-size: .9rem; }
@@ -123,15 +105,6 @@ code { font-size: .85em; padding: 1px 5px; border-radius: 4px; background: var(-
 .badge.pending { background: #fef3c7; color: #92400e; }
 @media (prefers-color-scheme: dark) { .badge.pending { background: #3a2e0f; color: #fcd34d; } }
 .hint { font-size: .75rem; color: var(--muted); margin-top: 3px; }
-
-/* Configuration (read-only) */
-#config { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; }
-.config-group h3 { margin: 0 0 8px; font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
-.config-list { display: grid; grid-template-columns: max-content 1fr; gap: 6px 12px; margin: 0; font-size: .88rem; }
-.config-list dt { color: var(--muted); }
-.config-list dd { margin: 0; word-break: break-all; }
-.config-list dd.warn { color: #b45309; }
-@media (prefers-color-scheme: dark) { .config-list dd.warn { color: #fbbf24; } }
 
 /* ---------- AI chat (dashboard) ---------- */
 .chat-toggle { position: fixed; right: 20px; bottom: 20px; z-index: 20; display: inline-flex; align-items: center; gap: 8px;
@@ -180,5 +153,48 @@ code { font-size: .85em; padding: 1px 5px; border-radius: 4px; background: var(-
   .chat-toggle { right: 16px; bottom: 16px; }
 }
 
-/* Send form: recipient picker */
-.send-form .field-hint { margin: 6px 0 0; font-size: .8rem; color: var(--muted); }
+
+/* ---------- Forms list (dashboard) ---------- */
+.forms-card { padding: 20px 20px 8px; margin-bottom: 20px; }
+.section-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.section-head h2 { margin: 0; font-size: 1.1rem; }
+.section-head .add-row { flex: 0 1 420px; }
+.forms-table td { vertical-align: middle; }
+.forms-table .form-name { font-weight: 600; text-decoration: none; }
+.forms-table .link-cell { white-space: nowrap; font-size: .85rem; }
+td.form-cell { white-space: nowrap; }
+.page-header .muted { margin: 0; }
+
+/* ---------- Form page (form.html) ---------- */
+.back-link { margin-bottom: 12px; }
+.form-links { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; font-size: .88rem; }
+.form-links a { word-break: break-all; }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 20px; overflow-x: auto; }
+.tabs [role="tab"] { padding: 10px 16px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--muted);
+  font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.tabs [role="tab"]:hover { color: var(--text); }
+.tabs [role="tab"][aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
+.tab-panel[hidden] { display: none; }
+
+.field-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+.field-row { border: 1px solid var(--border); border-radius: 10px; padding: 10px; background: var(--row-hover); }
+.field-main { display: grid; grid-template-columns: minmax(140px, 2fr) minmax(110px, 1fr) minmax(120px, 2fr) auto auto; gap: 8px; align-items: center; }
+.field-options { margin-top: 8px; display: grid; gap: 4px; }
+.field-options textarea { resize: vertical; }
+@media (max-width: 760px) { .field-main { grid-template-columns: 1fr 1fr; } }
+
+.check-row { display: flex; align-items: center; gap: 8px; font-weight: 400; cursor: pointer; }
+.check-row.small { font-size: .85rem; white-space: nowrap; }
+.check-row input { width: auto; margin: 0; }
+
+.stack-form label:not(.check-row) { display: block; font-size: .85rem; font-weight: 600; margin: 16px 0 6px; }
+.stack-form .check-row { margin-top: 18px; }
+.stack-form > input, .stack-form textarea, .slug-row input { width: 100%; padding: 9px 10px; border: 1px solid var(--border);
+  border-radius: 8px; background: transparent; color: inherit; font: inherit; }
+.stack-form textarea { resize: vertical; }
+.slug-row { display: flex; align-items: center; gap: 6px; }
+.slug-row .muted { white-space: nowrap; font-size: .85rem; }
+.settings-actions .form-status { margin: 0; min-height: 0; }
+.danger-zone { margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--border); }
+.danger-zone h3 { margin: 0 0 4px; font-size: 1rem; color: var(--err-text); }
+.detail dl.values { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 12px; margin: 0; }

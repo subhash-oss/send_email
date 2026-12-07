@@ -5,7 +5,7 @@ import { config } from '../../config.js';
 import { isSmtpConfigured } from '../mailer.js';
 import { listEmails, getStats, getEmailById, getDailyCounts, getTopRecipients } from '../../db/emails.repository.js';
 import { listRecipients } from '../../db/recipients.repository.js';
-import { getSettings } from '../../db/settings.repository.js';
+import { listForms, getForm, getFormBySlug } from '../../db/forms.repository.js';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const json = (value) => JSON.stringify(value);
@@ -18,28 +18,41 @@ function toInt(value, fallback, min, max) {
 }
 const toStr = (value) => (typeof value === 'string' && value.trim() ? value.trim() : undefined);
 
+const FORM_PARAM = { type: 'string', description: 'Optional: limit to one form, by its id or link name (slug) from list_forms.' };
+
+// Resolves the optional "form" argument. Returns { form } (null when not given) or { error }.
+async function resolveForm(value) {
+  const s = value === undefined || value === null ? '' : String(value).trim();
+  if (!s) return { form: null };
+  const form = /^\d+$/.test(s) ? await getForm(Number(s)) : await getFormBySlug(s.toLowerCase());
+  return form ? { form } : { error: json({ error: `No form "${s}". Call list_forms to see the forms.` }) };
+}
+
 export const tools = [
   {
     name: 'get_email_stats',
     description:
-      'Overall counts of emails (total, sent, failed, today) plus a per-day breakdown of sent and failed emails for the last N days. Use for "how many" and trend questions.',
+      'Counts of form submissions / emails (total, sent, failed, today), for all forms or one form, plus a per-day breakdown of sent and failed emails for the last N days. Use for "how many" and trend questions.',
     parameters: {
       type: 'object',
       properties: {
         days: { type: 'integer', minimum: 1, maximum: 90, description: 'How many recent days to break down (default 7).' },
+        form: FORM_PARAM,
       },
       additionalProperties: false,
     },
     run: async (args) => {
-      const [totals, daily] = await Promise.all([getStats(), getDailyCounts(toInt(args.days, 7, 1, 90))]);
-      return json({ totals, daily });
+      const { form, error } = await resolveForm(args.form);
+      if (error) return error;
+      const [totals, daily] = await Promise.all([getStats(form?.id), getDailyCounts(toInt(args.days, 7, 1, 90), form?.id)]);
+      return json({ form: form?.name ?? 'all forms', totals, daily });
     },
   },
 
   {
     name: 'search_emails',
     description:
-      'Search the email history, newest first. Filter by free text (matches subject, body, To and CC addresses), status, and a date range. Returns up to `limit` emails with a body snippet; call get_email for the full body.',
+      'Search the submission/email history, newest first. Filter by form, free text (matches subject, body, To and CC addresses), status, and a date range. Returns up to `limit` emails with a body snippet; call get_email for the full body.',
     parameters: {
       type: 'object',
       properties: {
@@ -48,6 +61,7 @@ export const tools = [
         date_from: { type: 'string', description: 'Start date, inclusive, as YYYY-MM-DD.' },
         date_to: { type: 'string', description: 'End date, exclusive, as YYYY-MM-DD.' },
         limit: { type: 'integer', minimum: 1, maximum: 50, description: 'Maximum emails to return (default 20).' },
+        form: FORM_PARAM,
       },
       additionalProperties: false,
     },
@@ -58,13 +72,23 @@ export const tools = [
         if (d && !DATE_RE.test(d)) return json({ error: `Invalid date "${d}". Use YYYY-MM-DD.` });
       }
       const status = args.status === 'sent' || args.status === 'failed' ? args.status : undefined;
-      const { total, rows } = await listEmails({ q: toStr(args.query), status, from, to, limit: toInt(args.limit, 20, 1, 50) });
+      const { form, error } = await resolveForm(args.form);
+      if (error) return error;
+      const { total, rows } = await listEmails({
+        q: toStr(args.query),
+        status,
+        from,
+        to,
+        formId: form?.id,
+        limit: toInt(args.limit, 20, 1, 50),
+      });
       return json({
         total_matching: total,
         returned: rows.length,
         emails: rows.map((e) => ({
           id: Number(e.id),
           sent_at: e.created_at,
+          form: e.form_name ?? '(deleted form)',
           to: e.recipients,
           cc: e.cc,
           subject: e.subject,
@@ -78,7 +102,7 @@ export const tools = [
 
   {
     name: 'get_email',
-    description: 'Full details of one email by id: complete body, accepted and rejected addresses, message id and error.',
+    description: 'Full details of one submission/email by id: submitted field values (data), complete body, accepted and rejected addresses, message id and error.',
     parameters: {
       type: 'object',
       properties: { id: { type: 'integer', minimum: 1, description: 'The email id from search_emails.' } },
@@ -107,12 +131,15 @@ export const tools = [
   {
     name: 'list_saved_recipients',
     description:
-      'The saved recipient list from Settings: name, email, status (pending or verified), active (whether they receive emails from the send page once verified), when verification was sent and when they verified. Emails go to recipients that are verified AND active, plus the CC list.',
-    parameters: { type: 'object', properties: {}, additionalProperties: false },
-    run: async () => {
-      const rows = await listRecipients();
+      "Recipients of each form: form, name, email, status (pending or verified), active, when verification was sent and when they verified. A form's submissions go to its recipients that are verified AND active, plus that form's CC list.",
+    parameters: { type: 'object', properties: { form: FORM_PARAM }, additionalProperties: false },
+    run: async (args) => {
+      const { form, error } = await resolveForm(args.form);
+      if (error) return error;
+      const rows = await listRecipients(form?.id);
       return json(
         rows.map((r) => ({
+          form: r.form_name,
           name: r.name,
           email: r.email,
           status: r.status,
@@ -126,15 +153,39 @@ export const tools = [
   },
 
   {
-    name: 'get_settings_and_config',
+    name: 'list_forms',
     description:
-      'The CC list and the current configuration (SMTP server, port, sender address, app link address). Passwords are never included.',
+      'All forms: id, name, link name (slug), public link, whether it accepts responses, its fields, its CC list, and counts (submissions, today, failed, active verified recipients).',
+    parameters: { type: 'object', properties: {}, additionalProperties: false },
+    run: async () => {
+      const list = await listForms();
+      const details = await Promise.all(list.map((f) => getForm(f.id)));
+      return json(
+        list.map((f, i) => ({
+          id: Number(f.id),
+          name: f.name,
+          slug: f.slug,
+          public_link: `${config.appUrl}/f/${f.slug}`,
+          accepting_responses: f.accepting,
+          fields: details[i].fields.map((x) => ({ label: x.label, type: x.type, required: x.required })),
+          cc_list: details[i].cc,
+          submissions: f.submissions,
+          today: f.today,
+          failed: f.failed,
+          active_verified_recipients: f.active_recipients,
+          recipients_total: f.recipients,
+        })),
+      );
+    },
+  },
+
+  {
+    name: 'get_config',
+    description: 'The current configuration (SMTP server, port, sender address, app link address). Passwords are never included.',
     parameters: { type: 'object', properties: {}, additionalProperties: false },
     run: async () => {
       const { smtp } = config;
-      const settings = await getSettings();
       return json({
-        cc_list: settings.cc,
         smtp: {
           configured: isSmtpConfigured,
           host: smtp.host,

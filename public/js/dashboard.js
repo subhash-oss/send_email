@@ -1,137 +1,83 @@
-// Email history dashboard (dashboard.html). All values are inserted as text, never as HTML.
-const PAGE = 100;
-let offset = 0;
-let total = 0;
-let debounce;
-
-const $ = (id) => document.getElementById(id);
-const el = (tag, props = {}, ...children) => {
-  const n = document.createElement(tag);
-  Object.assign(n, props);
-  for (const c of children) n.append(c);
-  return n;
-};
-const fmtTime = (iso) => new Date(iso).toLocaleString();
-const list = (arr) => (arr && arr.length ? arr.join(', ') : '—');
-
-async function getJSON(url) {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `HTTP ${res.status}`);
-  return res.json();
-}
+// Dashboard (dashboard.html): overall stats, the forms list, and the history of all forms.
+const formsStatus = (text, cls) => setStatus($('forms-status'), text, cls);
 
 async function loadStats() {
   try {
-    const s = await getJSON('/api/stats');
-    $('s-total').textContent = s.total;
-    $('s-sent').textContent = s.sent;
-    $('s-failed').textContent = s.failed;
-    $('s-today').textContent = s.today;
+    const s = await api('GET', '/api/stats');
+    for (const k of ['total', 'sent', 'failed', 'today']) $(`s-${k}`).textContent = s[k];
   } catch (err) {
     console.error(err);
   }
 }
 
-function detailRow(e) {
-  const dl = el('dl');
-  const add = (label, value, cls) =>
-    dl.append(el('dt', { textContent: label }), el('dd', { textContent: value, className: cls || '' }));
-  add('Sent at', fmtTime(e.created_at));
-  add('To', list(e.recipients));
-  add('CC', list(e.cc));
-  add('Subject', e.subject);
-  add('Status', e.status);
-  if (e.message_id) add('Message ID', e.message_id);
-  if (e.status === 'sent') {
-    add('Accepted', list(e.accepted));
-    add('Rejected', list(e.rejected));
-  }
-  if (e.error) add('Error', e.error, 'error');
-  const td = el('td', { colSpan: 4 }, el('div', { className: 'detail' }, dl, el('pre', { textContent: e.body })));
-  return el('tr', { className: 'detail' }, td);
+function formRow(f, appUrl) {
+  const href = `/form.html?id=${f.id}`;
+  const link = `${appUrl}/f/${f.slug}`;
+  const copy = el('button', { className: 'btn small', type: 'button', textContent: 'Copy' });
+  copy.addEventListener('click', () => copyText(link, copy));
+
+  const recipients = el('td', { textContent: `${f.active_recipients} active` });
+  if (f.recipients > f.active_recipients) recipients.append(el('div', { className: 'hint', textContent: `${f.recipients} total` }));
+  if (f.active_recipients === 0) recipients.classList.add('err');
+
+  const tr = el(
+    'tr',
+    { className: 'row' },
+    el('td', {}, el('a', { href, className: 'form-name', textContent: f.name })),
+    el('td', { className: 'link-cell' }, el('a', { href: link, target: '_blank', rel: 'noopener', textContent: `/f/${f.slug}` }), ' ', copy),
+    el('td', {}, el('span', { className: `badge ${f.accepting ? 'sent' : 'pending'}`, textContent: f.accepting ? 'Accepting' : 'Closed' })),
+    recipients,
+    el('td', { textContent: f.failed ? `${f.submissions} (${f.failed} failed)` : String(f.submissions) }),
+    el('td', { textContent: String(f.today) }),
+  );
+  // Clicking anywhere on the row (except links and buttons) opens the form.
+  tr.addEventListener('click', (e) => {
+    if (!e.target.closest('a, button')) location.href = href;
+  });
+  return tr;
 }
 
-function render(rows) {
-  const tbody = $('rows');
-  tbody.replaceChildren();
-  $('empty').hidden = rows.length > 0;
-  $('empty').textContent = 'No emails found.';
-  for (const e of rows) {
-    const tr = el(
-      'tr',
-      { className: 'row', tabIndex: 0 },
-      el('td', { className: 'time', textContent: fmtTime(e.created_at) }),
-      el('td', { className: 'to', textContent: list(e.recipients), title: list(e.recipients) }),
-      el('td', { className: 'subject', textContent: e.subject, title: e.subject }),
-      el('td', {}, el('span', { className: `badge ${e.status}`, textContent: e.status === 'sent' ? 'Sent' : 'Failed' })),
-    );
-    let detail = null;
-    const toggle = () => {
-      if (detail) {
-        detail.remove();
-        detail = null;
-      } else {
-        detail = detailRow(e);
-        tr.after(detail);
-      }
-    };
-    tr.addEventListener('click', toggle);
-    tr.addEventListener('keydown', (ev) => {
-      if (ev.key === 'Enter' || ev.key === ' ') {
-        ev.preventDefault();
-        toggle();
-      }
-    });
-    tbody.append(tr);
-  }
-  const from = total ? offset + 1 : 0;
-  const to = Math.min(offset + rows.length, total);
-  $('range').textContent = `Showing ${from}–${to} of ${total}`;
-  $('prev').disabled = offset === 0;
-  $('next').disabled = offset + PAGE >= total;
+async function loadForms() {
+  const [forms, appUrl] = await Promise.all([api('GET', '/api/forms'), getAppUrl()]);
+  $('forms-rows').replaceChildren(...forms.map((f) => formRow(f, appUrl)));
+  $('forms-empty').hidden = forms.length > 0;
+  return forms;
 }
 
-async function loadEmails() {
-  const params = new URLSearchParams({ limit: PAGE, offset });
-  const q = $('q').value.trim();
-  const status = $('status').value;
-  if (q) params.set('q', q);
-  if (status) params.set('status', status);
+$('new-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const name = $('new-name').value.trim();
+  if (!name) return;
+  const btn = e.submitter;
+  btn.disabled = true;
   try {
-    const data = await getJSON(`/api/emails?${params}`);
-    total = data.total;
-    render(data.rows);
+    const form = await api('POST', '/api/forms', { name });
+    location.href = `/form.html?id=${form.id}&new=1`;
   } catch (err) {
-    $('rows').replaceChildren();
-    $('empty').hidden = false;
-    $('empty').textContent = `Could not load emails: ${err.message}`;
+    formsStatus(err.message, 'err');
+    btn.disabled = false;
   }
-}
+});
 
-function reload() {
+api('GET', '/api/health')
+  .then((h) => {
+    if (!h.smtpConfigured) setStatus($('smtp'), 'SMTP not configured: emails cannot be sent. Fill in .env and restart.', 'err');
+  })
+  .catch(() => {});
+
+(async () => {
   loadStats();
-  loadEmails();
-}
-
-$('q').addEventListener('input', () => {
-  clearTimeout(debounce);
-  debounce = setTimeout(() => {
-    offset = 0;
-    loadEmails();
-  }, 300);
-});
-$('status').addEventListener('change', () => {
-  offset = 0;
-  loadEmails();
-});
-$('refresh').addEventListener('click', reload);
-$('prev').addEventListener('click', () => {
-  offset = Math.max(0, offset - PAGE);
-  loadEmails();
-});
-$('next').addEventListener('click', () => {
-  offset += PAGE;
-  loadEmails();
-});
-
-reload();
+  try {
+    const forms = await loadForms();
+    createHistory($('history'), {
+      forms,
+      onRefresh: () => {
+        loadStats();
+        loadForms().catch(() => {});
+      },
+    });
+  } catch (err) {
+    formsStatus(`Could not load forms: ${err.message}`, 'err');
+    createHistory($('history'), { forms: [] });
+  }
+})();

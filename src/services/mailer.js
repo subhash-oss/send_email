@@ -37,7 +37,7 @@ export async function verifySmtp() {
   }
 }
 
-export async function sendMail({ to, cc, subject, text, html }) {
+export async function sendMail({ to, cc, replyTo, subject, text, html }) {
   if (!isSmtpConfigured) throw new Error(`SMTP not configured, missing: ${missing.join(', ')}`);
-  return transporter.sendMail({ from: smtp.from, to, cc: cc?.length ? cc : undefined, subject, text, html });
+  return transporter.sendMail({ from: smtp.from, to, cc: cc?.length ? cc : undefined, replyTo, subject, text, html });
 }

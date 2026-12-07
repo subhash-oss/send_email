@@ -3,8 +3,8 @@
 (() => {
   const STORE_KEY = 'email-sender-chat';
   const SUGGESTIONS = [
-    'How many emails failed this week, and why?',
-    'Which saved recipients are still pending verification?',
+    'How many submissions did each form get this week?',
+    'Which form recipients are still pending verification?',
     'Who have I emailed the most?',
     'Give me tips to keep my emails out of spam.',
   ];
@@ -90,7 +90,7 @@
       const intro = document.createElement('div');
       intro.className = 'chat-intro';
       const p = document.createElement('p');
-      p.textContent = 'Ask me about your sent emails, recipients, CC list or settings, or any email question.';
+      p.textContent = 'Ask me about your forms, submissions, recipients or CC lists, or any email question.';
       const chips = document.createElement('div');
       chips.className = 'chat-suggestions';
       for (const s of SUGGESTIONS) {

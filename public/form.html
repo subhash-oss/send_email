@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Form</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <main class="wide">
+    <nav class="nav-links back-link"><a href="/dashboard.html">← All forms</a></nav>
+    <header class="page-header">
+      <div>
+        <h1 id="form-title">Loading…</h1>
+        <div class="form-links" id="form-links" hidden>
+          <a id="public-link" target="_blank" rel="noopener"></a>
+          <button id="copy-link" class="btn small" type="button">Copy link</button>
+          <button id="copy-embed" class="btn small" type="button">Copy embed code</button>
+          <button id="copy-api" class="btn small" type="button" title="A fetch() example for posting this form from your own website">Copy API example</button>
+          <span id="accepting-badge" class="badge"></span>
+        </div>
+      </div>
+    </header>
+    <p id="load-error" class="err" hidden></p>
+
+    <div id="form-body" hidden>
+      <nav class="tabs" role="tablist" aria-label="Form sections">
+        <button role="tab" type="button" data-tab="submissions">Submissions</button>
+        <button role="tab" type="button" data-tab="fields">Fields</button>
+        <button role="tab" type="button" data-tab="recipients">Recipients</button>
+        <button role="tab" type="button" data-tab="cc">CC</button>
+        <button role="tab" type="button" data-tab="settings">Settings</button>
+      </nav>
+
+      <!-- Submissions -->
+      <section class="tab-panel" data-panel="submissions" role="tabpanel">
+        <section class="stats">
+          <div class="card stat"><div class="label">Submissions</div><div class="value" id="s-total">–</div></div>
+          <div class="card stat"><div class="label">Sent</div><div class="value" id="s-sent">–</div></div>
+          <div class="card stat"><div class="label">Failed</div><div class="value" id="s-failed">–</div></div>
+          <div class="card stat"><div class="label">Today</div><div class="value" id="s-today">–</div></div>
+        </section>
+        <section class="card history" id="history"></section>
+      </section>
+
+      <!-- Fields -->
+      <section class="tab-panel card settings-card" data-panel="fields" role="tabpanel" hidden>
+        <h2>Fields</h2>
+        <p class="sub">What visitors fill in. Each submission is emailed to this form's recipients as a table of these fields.
+          The first <em>Email</em> field is used as Reply-To, so recipients can reply straight to the visitor.</p>
+        <div id="field-list" class="field-list"></div>
+        <button id="add-field" class="btn" type="button">+ Add field</button>
+        <div class="settings-actions">
+          <button id="save-fields" class="btn primary" type="button" disabled>Save fields</button>
+          <a id="preview-link" target="_blank" rel="noopener">Preview form ↗</a>
+          <span id="fields-status" class="form-status" role="status"></span>
+        </div>
+      </section>
+
+      <!-- Recipients -->
+      <section class="tab-panel card settings-card" data-panel="recipients" role="tabpanel" hidden>
+        <h2>Recipients</h2>
+        <p class="sub">Each submission goes to every <strong>verified</strong> recipient marked <strong>Active</strong>, plus the CC list.
+          A new recipient gets a verification email and receives nothing until they confirm. Changing an address sends a new verification email.</p>
+        <form id="rcpt-form" class="add-row wrap">
+          <input id="rcpt-name" type="text" placeholder="Name (optional)" maxlength="100" aria-label="Recipient name" />
+          <input id="rcpt-email" type="email" placeholder="name@example.com" required aria-label="Recipient email" />
+          <button class="btn primary" type="submit">Add &amp; send verification</button>
+        </form>
+        <p id="rcpt-status" class="form-status" role="status"></p>
+        <div class="table-wrap">
+          <table class="rcpt-table">
+            <thead><tr><th>Name</th><th>Email</th><th>Status</th><th>Active</th><th class="actions-col">Actions</th></tr></thead>
+            <tbody id="rcpt-rows"></tbody>
+          </table>
+        </div>
+        <p id="rcpt-empty" class="muted empty-note" hidden>No recipients yet. Submissions are saved but not emailed until someone is verified.</p>
+      </section>
+
+      <!-- CC -->
+      <section class="tab-panel card settings-card" data-panel="cc" role="tabpanel" hidden>
+        <h2>CC addresses</h2>
+        <p class="sub">CC'd on every submission of this form. These addresses don't need to verify. Anyone who is already a recipient is skipped, so nobody gets the email twice.</p>
+        <form id="cc-form" class="add-row">
+          <input id="cc-input" type="text" placeholder="name@example.com (paste several, separated by commas)" aria-label="CC address" />
+          <button class="btn" type="submit">Add</button>
+        </form>
+        <ul id="cc-list" class="chip-list" aria-label="CC addresses"></ul>
+        <p id="cc-empty" class="muted" hidden>No CC addresses.</p>
+        <div class="settings-actions">
+          <button id="save-cc" class="btn primary" type="button" disabled>Save CC list</button>
+          <span id="cc-status" class="form-status" role="status"></span>
+        </div>
+      </section>
+
+      <!-- Settings -->
+      <section class="tab-panel card settings-card" data-panel="settings" role="tabpanel" hidden>
+        <h2>Settings</h2>
+        <form id="settings-form" class="stack-form">
+          <label for="set-name">Form name</label>
+          <input id="set-name" type="text" maxlength="100" required />
+
+          <label for="set-slug">Link name</label>
+          <div class="slug-row"><span class="muted" id="slug-prefix"></span><input id="set-slug" type="text" maxlength="60" required pattern="[a-z0-9]+(-[a-z0-9]+)*" /></div>
+          <p class="hint">Lowercase letters, numbers and dashes. Changing it breaks links and embeds that use the old one.</p>
+
+          <label for="set-description">Description (shown above the form)</label>
+          <textarea id="set-description" maxlength="1000" rows="3"></textarea>
+
+          <label for="set-subject">Email subject</label>
+          <input id="set-subject" type="text" maxlength="200" />
+          <p class="hint" id="subject-hint"></p>
+
+          <label for="set-success">Message shown after submitting</label>
+          <input id="set-success" type="text" maxlength="500" required />
+
+          <label class="check-row"><input id="set-accepting" type="checkbox" /> Accepting responses</label>
+          <p class="hint">When off, the public link shows "This form is not accepting responses".</p>
+
+          <div class="settings-actions">
+            <button class="btn primary" type="submit">Save settings</button>
+            <span id="settings-status" class="form-status" role="status"></span>
+          </div>
+        </form>
+
+        <div class="danger-zone">
+          <h3>Delete form</h3>
+          <p class="sub">Removes the form and its recipients. Past submissions stay in the history.</p>
+          <button id="delete-form" class="btn danger" type="button">Delete this form</button>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="/js/common.js"></script>
+  <script src="/js/history.js"></script>
+  <script src="/js/form.js"></script>
+</body>
+</html>

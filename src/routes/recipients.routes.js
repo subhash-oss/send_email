@@ -1,13 +1,7 @@
-// /api/recipients: manage saved recipients (list, add, edit, delete, resend verification).
+// /api/recipients/:id: edit, delete, switch on/off and resend verification for one recipient.
+// Listing and adding happen per form, in forms.routes.js.
 import { Router } from 'express';
-import {
-  listRecipients,
-  getRecipient,
-  createRecipient,
-  updateRecipient,
-  deleteRecipient,
-  setRecipientActive,
-} from '../db/recipients.repository.js';
+import { getRecipient, updateRecipient, deleteRecipient, setRecipientActive } from '../db/recipients.repository.js';
 import { sendVerificationEmail } from '../services/verification.js';
 import { isValidEmail } from '../utils/email.js';
 
@@ -24,7 +18,8 @@ function parseId(req, res) {
   return id;
 }
 
-function parseBody(req, res) {
+// Checks { email, name } in the request body; answers 400 and returns null when invalid.
+export function parseRecipientBody(req, res) {
   const email = String(req.body?.email ?? '').trim();
   const name = String(req.body?.name ?? '').trim();
   if (!isValidEmail(email)) {
@@ -38,10 +33,10 @@ function parseBody(req, res) {
   return { email, name };
 }
 
-const isDuplicate = (err) => err.code === '23505';
+export const isDuplicate = (err) => err.code === '23505';
 
 // Sends the verification email; a failure is reported to the caller but doesn't undo the save.
-async function trySendVerification(recipient) {
+export async function trySendVerification(recipient) {
   try {
     await sendVerificationEmail(recipient);
     return null;
@@ -51,28 +46,10 @@ async function trySendVerification(recipient) {
   }
 }
 
-router.get('/recipients', async (req, res) => {
-  res.json(await listRecipients());
-});
-
-router.post('/recipients', async (req, res) => {
-  const body = parseBody(req, res);
-  if (!body) return;
-  let recipient;
-  try {
-    recipient = await createRecipient(body);
-  } catch (err) {
-    if (isDuplicate(err)) return res.status(409).json({ error: 'This email is already in the list.' });
-    throw err;
-  }
-  const verificationError = await trySendVerification(recipient);
-  res.status(201).json({ recipient: await getRecipient(recipient.id), verificationError });
-});
-
 router.put('/recipients/:id', async (req, res) => {
   const id = parseId(req, res);
   if (id === null) return;
-  const body = parseBody(req, res);
+  const body = parseRecipientBody(req, res);
   if (!body) return;
 
   const before = await getRecipient(id);
@@ -82,7 +59,7 @@ router.put('/recipients/:id', async (req, res) => {
   try {
     recipient = await updateRecipient(id, body);
   } catch (err) {
-    if (isDuplicate(err)) return res.status(409).json({ error: 'Another recipient already uses this email.' });
+    if (isDuplicate(err)) return res.status(409).json({ error: 'Another recipient on this form already uses this email.' });
     throw err;
   }
 
@@ -95,7 +72,7 @@ router.put('/recipients/:id', async (req, res) => {
   res.json({ recipient, verificationError });
 });
 
-// Switches whether this recipient receives emails from the send page.
+// Switches whether this recipient receives the form's submissions.
 router.patch('/recipients/:id/active', async (req, res) => {
   const id = parseId(req, res);
   if (id === null) return;

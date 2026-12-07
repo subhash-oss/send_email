@@ -3,47 +3,43 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Email Dashboard</title>
+  <title>Forms Dashboard</title>
   <link rel="stylesheet" href="/css/styles.css" />
 </head>
 <body>
   <main class="wide">
     <header class="page-header">
-      <h1>Email Dashboard</h1>
-      <nav class="nav-links"><a href="/settings.html">Settings</a><a href="/">Send email</a></nav>
+      <h1>Forms Dashboard</h1>
+      <p class="muted" id="smtp"></p>
     </header>
 
     <section class="stats">
-      <div class="card stat"><div class="label">Total</div><div class="value" id="s-total">–</div></div>
+      <div class="card stat"><div class="label">Submissions</div><div class="value" id="s-total">–</div></div>
       <div class="card stat"><div class="label">Sent</div><div class="value" id="s-sent">–</div></div>
       <div class="card stat"><div class="label">Failed</div><div class="value" id="s-failed">–</div></div>
       <div class="card stat"><div class="label">Today</div><div class="value" id="s-today">–</div></div>
     </section>
 
-    <section class="card history">
-      <div class="controls">
-        <input id="q" type="search" placeholder="Search recipients, subject or message…" aria-label="Search" />
-        <select id="status" aria-label="Status filter">
-          <option value="">All statuses</option>
-          <option value="sent">Sent</option>
-          <option value="failed">Failed</option>
-        </select>
-        <button id="refresh" class="btn" type="button">Refresh</button>
+    <section class="card forms-card">
+      <div class="section-head">
+        <h2>Forms</h2>
+        <form id="new-form" class="add-row">
+          <input id="new-name" type="text" maxlength="100" placeholder="New form name, e.g. Contact us" aria-label="New form name" required />
+          <button class="btn primary" type="submit">+ New form</button>
+        </form>
       </div>
+      <p id="forms-status" class="form-status" role="status"></p>
       <div class="table-wrap">
-        <table>
-          <thead><tr><th>Time</th><th>To</th><th>Subject</th><th>Status</th></tr></thead>
-          <tbody id="rows"></tbody>
+        <table class="forms-table">
+          <thead><tr><th>Form</th><th>Public link</th><th>Status</th><th>Recipients</th><th>Submissions</th><th>Today</th></tr></thead>
+          <tbody id="forms-rows"></tbody>
         </table>
       </div>
-      <div class="empty" id="empty" hidden>No emails found.</div>
-      <div class="table-footer">
-        <span id="range"></span>
-        <span>
-          <button id="prev" class="btn" type="button">← Previous</button>
-          <button id="next" class="btn" type="button">Next →</button>
-        </span>
-      </div>
+      <p id="forms-empty" class="muted empty-note" hidden>No forms yet. Create your first one above.</p>
+    </section>
+
+    <section class="card history" id="history">
+      <p class="empty">Loading…</p>
     </section>
   </main>
 
@@ -56,7 +52,7 @@
     <header class="chat-header">
       <div>
         <strong>Email assistant</strong>
-        <div class="chat-sub" id="chat-sub">Answers from your email data · read-only</div>
+        <div class="chat-sub" id="chat-sub">Answers from your forms and email data · read-only</div>
       </div>
       <div class="chat-header-actions">
         <button id="chat-clear" class="btn small" type="button">New chat</button>
@@ -66,11 +62,13 @@
     <p id="chat-note" class="chat-note" hidden>Not set up yet: add a free <code>GEMINI_API_KEY</code> to <code>.env</code> and restart the app.</p>
     <div id="chat-log" class="chat-log" aria-live="polite"></div>
     <form id="chat-form" class="chat-form">
-      <textarea id="chat-input" rows="1" maxlength="4000" placeholder="Ask about your emails…" aria-label="Your question"></textarea>
+      <textarea id="chat-input" rows="1" maxlength="4000" placeholder="Ask about your forms and emails…" aria-label="Your question"></textarea>
       <button id="chat-send" class="btn primary" type="submit">Send</button>
     </form>
   </section>
 
+  <script src="/js/common.js"></script>
+  <script src="/js/history.js"></script>
   <script src="/js/dashboard.js"></script>
   <script src="/js/chat.js"></script>
 </body>

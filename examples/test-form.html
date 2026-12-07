@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Custom form test (API)</title>
+  <!--
+    A stand-alone page that acts like "someone else's website" posting to the form API.
+    Open it straight from disk (double-click) or serve it from any other address.
+    Enter the app address and a form's link name, click Load, fill it in and send.
+    Switch the link name to test each form separately: each one uses its own fields,
+    recipients and CC list.
+  -->
+  <style>
+    :root { color-scheme: light dark; --accent: #7c3aed; --border: #8884; --err: #dc2626; --ok: #16a34a; }
+    body { font-family: system-ui, sans-serif; max-width: 640px; margin: 40px auto; padding: 0 16px; line-height: 1.5; }
+    h1 { font-size: 1.4rem; margin-bottom: 4px; }
+    .muted { opacity: .7; margin-top: 0; }
+    fieldset { border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin: 20px 0; }
+    legend { font-weight: 600; padding: 0 6px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .row > * { flex: 1 1 180px; }
+    label { display: block; font-weight: 600; font-size: .9rem; margin: 14px 0 4px; }
+    label.check { display: flex; gap: 8px; align-items: center; font-weight: 400; }
+    input, select, textarea { width: 100%; box-sizing: border-box; padding: 9px 10px; border: 1px solid var(--border);
+      border-radius: 8px; font: inherit; background: transparent; color: inherit; }
+    label.check input { width: auto; }
+    textarea { min-height: 110px; resize: vertical; }
+    .invalid { border-color: var(--err); }
+    .field-err { color: var(--err); font-size: .85rem; margin: 4px 0 0; }
+    button { margin-top: 16px; padding: 10px 18px; border: 0; border-radius: 8px; background: var(--accent); color: #fff;
+      font: inherit; font-weight: 600; cursor: pointer; }
+    button:disabled { opacity: .6; cursor: wait; }
+    .hp { position: absolute; left: -9999px; }
+    .msg { padding: 10px 12px; border-radius: 8px; margin: 16px 0 0; }
+    .msg.ok { background: #16a34a22; color: var(--ok); }
+    .msg.err { background: #dc262622; color: var(--err); }
+    pre { background: #8881; border: 1px solid var(--border); border-radius: 8px; padding: 12px; overflow: auto; font-size: .82rem; }
+  </style>
+</head>
+<body>
+  <h1>Custom form test</h1>
+  <p class="muted">Posts to <code>/api/public/forms/&lt;link-name&gt;</code> like a form on your own website would.</p>
+
+  <fieldset>
+    <legend>Which form</legend>
+    <div class="row">
+      <div>
+        <label for="base">App address</label>
+        <input id="base" value="http://localhost:3001">
+      </div>
+      <div>
+        <label for="slug">Form link name</label>
+        <input id="slug" value="general" placeholder="e.g. contact">
+      </div>
+    </div>
+    <button id="load" type="button">Load form</button>
+    <p id="load-msg" class="msg err" hidden></p>
+  </fieldset>
+
+  <form id="custom-form" hidden novalidate>
+    <h2 id="form-name"></h2>
+    <p id="form-desc" class="muted"></p>
+    <div id="fields"></div>
+    <!-- Honeypot: real people leave it empty, bots fill it in. -->
+    <div class="hp" aria-hidden="true"><label>Leave empty <input name="website" tabindex="-1" autocomplete="off"></label></div>
+    <div class="row">
+      <button id="send" type="submit">Send</button>
+      <button id="send-json-bad" type="button" title="Sends an empty body to see the validation errors">Send empty (test errors)</button>
+    </div>
+    <p id="result" class="msg" hidden></p>
+  </form>
+
+  <h3>Last API response</h3>
+  <pre id="raw">—</pre>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let schema = null;
+
+    const apiUrl = () => `${$('base').value.trim().replace(/\/+$/, '')}/api/public/forms/${encodeURIComponent($('slug').value.trim())}`;
+
+    // Remember the last address and form between reloads.
+    for (const id of ['base', 'slug']) {
+      const saved = localStorage.getItem(`test-form-${id}`);
+      if (saved) $(id).value = saved;
+      $(id).addEventListener('change', () => localStorage.setItem(`test-form-${id}`, $(id).value));
+    }
+
+    function showRaw(status, data) {
+      $('raw').textContent = `HTTP ${status}\n${JSON.stringify(data, null, 2)}`;
+    }
+
+    function inputFor(f) {
+      const id = `f_${f.key}`;
+      const wrap = document.createElement('div');
+      wrap.dataset.key = f.key;
+      const star = f.required ? ' *' : '';
+      let input;
+      if (f.type === 'checkbox') {
+        const label = document.createElement('label');
+        label.className = 'check';
+        input = Object.assign(document.createElement('input'), { type: 'checkbox', id, name: f.key });
+        label.append(input, ` ${f.label}${star}`);
+        wrap.append(label);
+      } else {
+        wrap.append(Object.assign(document.createElement('label'), { htmlFor: id, textContent: f.label + star }));
+        if (f.type === 'textarea') input = document.createElement('textarea');
+        else if (f.type === 'select') {
+          input = document.createElement('select');
+          input.append(new Option(f.placeholder || 'Choose…', ''), ...f.options.map((o) => new Option(o, o)));
+        } else input = Object.assign(document.createElement('input'), { type: f.type });
+        Object.assign(input, { id, name: f.key, placeholder: f.placeholder || '' });
+        wrap.append(input);
+      }
+      wrap.append(Object.assign(document.createElement('p'), { className: 'field-err', hidden: true }));
+      return wrap;
+    }
+
+    async function loadForm() {
+      $('load-msg').hidden = true;
+      $('custom-form').hidden = true;
+      $('load').disabled = true;
+      try {
+        const res = await fetch(apiUrl());
+        const data = await res.json();
+        showRaw(res.status, data);
+        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+        schema = data;
+        $('form-name').textContent = data.name;
+        $('form-desc').textContent = data.description;
+        $('fields').replaceChildren(...data.fields.map(inputFor));
+        $('result').hidden = true;
+        $('custom-form').hidden = false;
+      } catch (err) {
+        $('load-msg').textContent = `Could not load the form: ${err.message}. Is the app running at this address, and does the form exist and accept responses?`;
+        $('load-msg').hidden = false;
+      } finally {
+        $('load').disabled = false;
+      }
+    }
+
+    function showErrors(errors = {}) {
+      for (const wrap of $('fields').children) {
+        const msg = errors[wrap.dataset.key];
+        const p = wrap.querySelector('.field-err');
+        p.textContent = msg || '';
+        p.hidden = !msg;
+        wrap.querySelector('input, select, textarea').classList.toggle('invalid', Boolean(msg));
+      }
+    }
+
+    async function send(body) {
+      $('send').disabled = $('send-json-bad').disabled = true;
+      const result = $('result');
+      try {
+        const res = await fetch(apiUrl(), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        const data = await res.json();
+        showRaw(res.status, data);
+        showErrors(data.errors);
+        result.className = `msg ${data.ok ? 'ok' : 'err'}`;
+        result.textContent = data.ok ? data.message : data.error;
+        if (data.ok) $('custom-form').reset();
+      } catch (err) {
+        result.className = 'msg err';
+        result.textContent = `Request failed: ${err.message}`;
+      } finally {
+        result.hidden = false;
+        $('send').disabled = $('send-json-bad').disabled = false;
+      }
+    }
+
+    $('load').addEventListener('click', loadForm);
+    $('slug').addEventListener('keydown', (e) => e.key === 'Enter' && loadForm());
+
+    $('custom-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const body = { website: e.target.website.value };
+      for (const f of schema.fields) {
+        const input = e.target.elements[f.key];
+        body[f.key] = f.type === 'checkbox' ? input.checked : input.value;
+      }
+      send(body);
+    });
+    $('send-json-bad').addEventListener('click', () => send({}));
+  </script>
+</body>
+</html>

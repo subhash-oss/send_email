@@ -20,6 +20,16 @@ export const config = {
 
   databaseUrl: env.DATABASE_URL,
 
+  // Express "trust proxy" value when running behind a reverse proxy (e.g. "1" or "loopback"). Empty = off.
+  trustProxy: /^\d+$/.test(env.TRUST_PROXY || '') ? Number(env.TRUST_PROXY) : env.TRUST_PROXY || false,
+
+  // Websites allowed to call the public form API from a browser (comma-separated origins,
+  // e.g. "https://example.com,https://www.example.com"). Empty or "*" = any website.
+  formOrigins: (env.FORM_ALLOWED_ORIGINS || '*')
+    .split(',')
+    .map((o) => o.trim().replace(/\/+$/, ''))
+    .filter(Boolean),
+
   // AI assistant on the dashboard. Gemini (free tier) is used if its key is set, otherwise Claude.
   ai: {
     provider: (env.AI_PROVIDER || '').toLowerCase(), // optional: "gemini" or "claude"
